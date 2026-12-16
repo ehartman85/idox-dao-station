@@ -9,6 +9,30 @@ import (
 	"gno.land/p/nt/ufmt/v0"
 )
 
+type SoulboundVoterGate struct {
+	Allowlist     *dao.AllowlistVoterGate
+	CredType      string
+	Jurisdiction  string
+	DefaultWeight uint64
+	Checker       func(caller address, credType, jurisdiction string) bool
+}
+
+func (g *SoulboundVoterGate) VotingWeight(caller address, prop *dao.Proposal) uint64 {
+	if g.CredType != "" {
+		if g.Checker == nil || !g.Checker(caller, g.CredType, g.Jurisdiction) {
+			return 0
+		}
+		if w := g.Allowlist.VotingWeight(caller, prop); w > 0 {
+			return w
+		}
+		if g.DefaultWeight > 0 {
+			return g.DefaultWeight
+		}
+		return 1
+	}
+	return g.Allowlist.VotingWeight(caller, prop)
+}
+
 type guardedExecutor struct{}
 
 func (guardedExecutor) Execute(p *dao.Proposal) string {
@@ -27,19 +51,24 @@ func (guardedExecutor) Execute(p *dao.Proposal) string {
 
 var (
 	admin    address
-	gate     *dao.AllowlistVoterGate
+	gate     *SoulboundVoterGate
 	firewall *guard.Firewall
 	station  *dao.Station
 )
 
 func init(cur realm) {
 	admin = cur.Previous().Address()
-	gate = dao.NewAllowlistVoterGate()
-	gate.SetMember(admin, 1)
+	allow := dao.NewAllowlistVoterGate()
+	allow.SetMember(admin, 1)
+
+	gate = &SoulboundVoterGate{
+		Allowlist:     allow,
+		DefaultWeight: 1,
+	}
 
 	firewall = guard.NewFirewall(guard.Limits{
-		MaxSinglePayout:  5_000_000,  // 5 GNOT
-		WindowSpendLimit: 20_000_000, // 20 GNOT
+		MaxSinglePayout:  5_000_000,
+		WindowSpendLimit: 20_000_000,
 		WindowBlocks:     17280,
 		CooldownBlocks:   0,
 	})
@@ -61,7 +90,14 @@ func requireAdmin(cur realm) {
 
 func SetMember(cur realm, member address, weight uint64) {
 	requireAdmin(cur)
-	gate.SetMember(member, weight)
+	gate.Allowlist.SetMember(member, weight)
+}
+
+func SetSoulboundGate(cur realm, credType, jurisdiction string, defaultWeight uint64) {
+	requireAdmin(cur)
+	gate.CredType = credType
+	gate.Jurisdiction = jurisdiction
+	gate.DefaultWeight = defaultWeight
 }
 
 func SetPaused(cur realm, paused bool) {
@@ -103,8 +139,20 @@ func Render(path string) string {
 	if path == "json/guard" {
 		return firewall.RenderJSON()
 	}
+	if path == "json/gate" {
+		return ufmt.Sprintf(
+			`{"cred_type":%q,"jurisdiction":%q,"default_weight":%d}`,
+			gate.CredType, gate.Jurisdiction, gate.DefaultWeight,
+		)
+	}
 	if path == "" {
-		return station.Render("") + "\n## Treasury Firewall\n\n```json\n" + firewall.RenderJSON() + "\n```\n"
+		gateInfo := "Allowlist"
+		if gate.CredType != "" {
+			gateInfo = ufmt.Sprintf("Soulbound (`%s` / `%s`)", gate.CredType, gate.Jurisdiction)
+		}
+		return station.Render("") +
+			"\n## Voter Gate\n\n- Mode: " + gateInfo + "\n" +
+			"\n## Treasury Firewall\n\n```json\n" + firewall.RenderJSON() + "\n```\n"
 	}
 	return station.Render(path)
 }
