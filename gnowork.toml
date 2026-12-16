@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "./p/dao",
+    "./p/guard",
+    "./r/dao_station",
+]
