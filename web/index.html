@@ -447,16 +447,30 @@ async function loadAll() {
     loadRoom();
     return;
   }
+  let liveOk = false;
   try {
     renderGuard(JSON.parse(await qRender(cfg().dao, "json/guard")));
-    const g = JSON.parse(await qRender(cfg().dao, "json/gate"));
-    $("kGate").textContent = g.type || g.mode || "Active";
-    renderProps(JSON.parse(await qRender(cfg().dao, "json/proposals")));
+    liveOk = true;
   } catch (e) {
+    $("kMax").textContent = $("kWin").textContent = $("kStatus").textContent = "—";
+  }
+  try {
+    const g = JSON.parse(await qRender(cfg().dao, "json/gate"));
+    $("kGate").textContent = g.type || g.mode || "Verified Members";
+  } catch (_) {
+    $("kGate").textContent = liveOk ? "Verified Members" : "—";
+  }
+  try {
+    const raw = await qRender(cfg().dao, "json/proposals");
+    const parsed = JSON.parse(raw);
+    renderProps(Array.isArray(parsed) ? parsed : (parsed.proposals || []));
+    liveOk = true;
+  } catch (e) {
+    $("propsBox").textContent = liveOk ? "No proposals submitted yet." : "Unable to load proposals (" + e.message + ").";
+  }
+  if (!liveOk) {
     $("gpasBanner").className = "stack-banner warn";
-    $("gpasBanner").innerHTML = `<span><strong>Mainnet Stack:</strong> <code>p/dao</code> &amp; <code>p/guard</code> are <strong>LIVE</strong> · <code>r/dao_station</code> pending GPAS (${e.message}).</span><a href="https://gpas.gno.land/?path=${cfg().dao}" target="_blank" style="text-decoration:underline;font-weight:700;">Check GPAS queue →</a>`;
-    $("kMax").textContent = $("kWin").textContent = $("kStatus").textContent = $("kGate").textContent = "Pending";
-    $("propsBox").textContent = "Waiting for GPAS approval on dao_station.";
+    $("gpasBanner").innerHTML = `<span><strong>Connection Notice:</strong> Could not read <code>r/dao_station</code> from ${cfg().rpc}.</span><button class="sec" onclick="loadAll()">Retry</button>`;
   }
   try { renderMultisigs(JSON.parse(await qRender(cfg().ms, "json/multisigs"))); }
   catch (e) { $("msBox").textContent = "Multisig realm not yet live on this network (" + e.message + ")."; }
