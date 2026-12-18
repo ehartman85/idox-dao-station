@@ -62,7 +62,7 @@
   pre { background:var(--parchment); border:1px solid var(--sand); padding:.75rem; border-radius:10px; overflow-x:auto; font-size:.78rem; margin:.5rem 0 0; }
 
   .pulse-bar { width:100%; background:#183126; color:#E7F0EB; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; border-bottom:1px solid #244234; }
-  .pulse-in { max-width:1180px; margin:0 auto; padding:.4rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; overflow-x:auto; white-space:nowrap; }
+  .pulse-in { max-width:1280px; margin:0 auto; padding:.4rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; overflow-x:auto; white-space:nowrap; }
   .pulse-items { display:flex; align-items:center; gap:1.1rem; }
   .pulse-dot { width:8px; height:8px; border-radius:999px; background:#34d399; box-shadow:0 0 6px #34d399; display:inline-block; animation:pulse 2s infinite; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
@@ -71,8 +71,8 @@
   .pulse-pill { padding:.15rem .5rem; border-radius:999px; background:rgba(255,255,255,.1); color:#A7F3D0; font-size:10px; font-weight:700; }
   .pulse-link { display:inline-flex; align-items:center; gap:.3rem; padding:.18rem .65rem; border-radius:999px; background:rgba(255,255,255,.1); color:#E7F0EB; font-weight:700; flex-shrink:0; }
   .pulse-link:hover { background:rgba(255,255,255,.2); }
-  .topbar-in { max-width:1180px; }
-  .wrap { max-width:1180px; }
+  .topbar-in { max-width:1280px; }
+  .wrap { max-width:1280px; }
   .brand-row { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
   .vdiv { width:1px; height:24px; background:#DCE5E0; display:inline-block; }
   .domain-tag { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; padding:.12rem .4rem; border-radius:5px; background:#F1F5F3; color:#4A6356; border:1px solid #DCE5E0; }
@@ -130,7 +130,7 @@
             <h1>IDOX DAO Station</h1>
             <span class="domain-tag">dao.idox.studio</span>
           </div>
-          <small>Governance, Multisigs &amp; Treasury Firewalls on Gno.land</small>
+          <small>Governance, Multisigs &amp; Firewalls</small>
         </div>
       </div>
       <span class="vdiv" aria-hidden="true"></span>
@@ -144,8 +144,8 @@
 
     <div class="row">
       <div class="seg-net" role="group" aria-label="Network Switcher">
-        <button id="net-btn-mainnet" class="seg-btn active" onclick="switchNetwork('mainnet')">Mainnet (gnoland-1)</button>
-        <button id="net-btn-local" class="seg-btn" onclick="switchNetwork('local')">Local (gnodev)</button>
+        <button id="net-btn-mainnet" class="seg-btn active" onclick="switchNetwork('mainnet')">Mainnet</button>
+        <button id="net-btn-local" class="seg-btn" onclick="switchNetwork('local')">Local</button>
       </div>
       <button id="demoBtn" class="pill-btn ghost">Demo Mode: OFF</button>
       <button id="connectBtn" class="pill-btn">
@@ -438,7 +438,7 @@ async function loadRoom() {
 
 async function loadAll() {
   $("realmLabel").textContent = cfg().dao;
-  $("gpasBanner").className = "stack-banner"; $("gpasBanner").innerHTML = `<span><strong>${activeNet === "mainnet" ? "Gno.land Mainnet (gnoland-1)" : "Local Devnet (gnodev)"}:</strong> <code>p/dao</code>, <code>p/guard</code>, and <code>r/dao_station</code> synced.</span><span class="pill">${demo ? "DEMO PREVIEW" : "LIVE RPC"}</span>`;
+  $("gpasBanner").className = "stack-banner"; $("gpasBanner").innerHTML = `<span><strong>${activeNet === "mainnet" ? "Gno.land Mainnet" : "Local Devnet (gnodev)"}:</strong> <code>p/dao</code>, <code>p/guard</code>, and <code>r/dao_station</code> synced.</span><span class="pill">${demo ? "DEMO PREVIEW" : "LIVE RPC"}</span>`;
   if (demo) {
     renderGuard(DEMO.guard);
     $("kGate").textContent = DEMO.gate.type;
