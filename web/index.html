@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IDOX DAO Station — Governance, Multisig & Guardrails</title>
+<style>
+  :root {
+    --parchment:#F7FAF8; --ivory:#FFFFFF; --sand:#DCE5E0; --sandsoft:#F1F5F3;
+    --forest:#1D3C2E; --forest-mid:#254C3A; --forest-dark:#142B21; --forest-soft:#E7F0EB;
+    --charcoal:#14261E; --olive:#5B7266; --danger:#B91C1C; --danger-soft:#FEE2E2;
+    --warn:#92400E; --warn-soft:#FEF3C7;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--parchment); color:var(--charcoal); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; line-height:1.45; }
+  a { color:var(--forest); text-decoration:none; }
+  .topbar { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--sand); }
+  .topbar-in { max-width:1120px; margin:0 auto; padding:.75rem 1.25rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; }
+  .brand { display:flex; align-items:center; gap:.65rem; }
+  .brand h1 { margin:0; font-size:1.05rem; letter-spacing:-.01em; color:var(--charcoal); }
+  .brand small { display:block; font-size:.72rem; color:var(--olive); font-weight:500; }
+  .nav { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap; }
+  .nav a { padding:.4rem .7rem; border-radius:8px; font-size:.82rem; font-weight:600; color:#4A6356; }
+  .nav a:hover { background:var(--sandsoft); color:var(--charcoal); }
+  .nav a.active { background:var(--forest-soft); color:var(--forest); }
+  .wrap { max-width:1120px; margin:0 auto; padding:1.25rem; }
+  .row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
+  .between { justify-content:space-between; }
+  .card { background:var(--ivory); border:1px solid var(--sand); border-radius:14px; padding:1.2rem; margin-bottom:1rem; box-shadow:0 1px 2px rgba(20,38,30,.04); }
+  .card h2 { margin:0 0 .25rem; font-size:1.05rem; color:var(--charcoal); }
+  .sub { margin:0 0 .9rem; font-size:.84rem; color:var(--olive); }
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:.75rem; margin-bottom:1rem; }
+  .kpi { background:var(--ivory); border:1px solid var(--sand); border-radius:12px; padding:.9rem 1rem; }
+  .kpi-lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--olive); }
+  .kpi-val { font-size:1.2rem; font-weight:800; color:var(--charcoal); margin-top:.2rem; }
+  .kpi-note { font-size:.75rem; color:var(--olive); margin-top:.15rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.75rem; }
+  label { display:block; font-size:.75rem; font-weight:700; color:var(--olive); margin-bottom:.25rem; }
+  input, select, textarea { width:100%; background:var(--parchment); color:var(--charcoal); border:1px solid var(--sand); border-radius:10px; padding:.55rem .75rem; font-size:.88rem; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--forest-soft); border-color:var(--forest); background:var(--ivory); }
+  textarea { min-height:120px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.82rem; }
+  button { background:var(--forest); color:#fff; border:none; border-radius:10px; padding:.55rem .95rem; font-size:.84rem; font-weight:600; cursor:pointer; transition:.15s; }
+  button:hover { background:var(--forest-mid); }
+  button.sec { background:var(--sandsoft); color:var(--charcoal); border:1px solid var(--sand); }
+  button.sec:hover { background:var(--forest-soft); }
+  button.danger { background:var(--danger-soft); color:var(--danger); border:1px solid #FECACA; }
+  button.danger:hover { background:#FECACA; }
+  .tabs { display:flex; gap:.4rem; flex-wrap:wrap; background:var(--ivory); border:1px solid var(--sand); border-radius:14px; padding:.4rem; margin-bottom:1rem; }
+  .tab-btn { background:transparent; color:var(--olive); border-radius:10px; padding:.5rem .9rem; font-size:.84rem; font-weight:600; }
+  .tab-btn:hover { background:var(--sandsoft); color:var(--charcoal); }
+  .tab-btn.active { background:var(--forest); color:#fff; }
+  .pane { display:none; }
+  .pane.active { display:block; }
+  .pill { display:inline-flex; align-items:center; gap:.35rem; padding:.22rem .6rem; border-radius:999px; font-size:.74rem; font-weight:700; background:var(--forest-soft); color:var(--forest); }
+  .pill.warn { background:var(--warn-soft); color:var(--warn); }
+  .pill.danger { background:var(--danger-soft); color:var(--danger); }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.78rem; color:var(--olive); }
+  .banner { background:var(--warn-soft); border:1px solid #FDE68A; color:var(--warn); border-radius:12px; padding:.75rem 1rem; margin-bottom:1rem; font-size:.84rem; display:none; }
+  .item { background:var(--parchment); border:1px solid var(--sand); border-radius:12px; padding:.95rem; margin-top:.75rem; }
+  .bar { height:7px; background:var(--sand); border-radius:99px; overflow:hidden; margin:.5rem 0; }
+  .bar > span { display:block; height:100%; background:var(--forest); }
+  pre { background:var(--parchment); border:1px solid var(--sand); padding:.75rem; border-radius:10px; overflow-x:auto; font-size:.78rem; margin:.5rem 0 0; }
+
+  .pulse-bar { width:100%; background:#183126; color:#E7F0EB; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; border-bottom:1px solid #244234; }
+  .pulse-in { max-width:1180px; margin:0 auto; padding:.4rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; overflow-x:auto; white-space:nowrap; }
+  .pulse-items { display:flex; align-items:center; gap:1.1rem; }
+  .pulse-dot { width:8px; height:8px; border-radius:999px; background:#34d399; box-shadow:0 0 6px #34d399; display:inline-block; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .pulse-lbl { color:#9AB5A6; }
+  .pulse-val { font-weight:700; color:#fff; }
+  .pulse-pill { padding:.15rem .5rem; border-radius:999px; background:rgba(255,255,255,.1); color:#A7F3D0; font-size:10px; font-weight:700; }
+  .pulse-link { display:inline-flex; align-items:center; gap:.3rem; padding:.18rem .65rem; border-radius:999px; background:rgba(255,255,255,.1); color:#E7F0EB; font-weight:700; flex-shrink:0; }
+  .pulse-link:hover { background:rgba(255,255,255,.2); }
+  .topbar-in { max-width:1180px; }
+  .wrap { max-width:1180px; }
+  .brand-row { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+  .vdiv { width:1px; height:24px; background:#DCE5E0; display:inline-block; }
+  .domain-tag { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; padding:.12rem .4rem; border-radius:5px; background:#F1F5F3; color:#4A6356; border:1px solid #DCE5E0; }
+  .nav a.active { background:#E7F0EB; color:#1D3C2E; border:1px solid rgba(29,60,46,.2); }
+  .seg-net { display:inline-flex; align-items:center; background:#F1F5F3; border:1px solid #DCE5E0; border-radius:999px; padding:2px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; }
+  .seg-btn { background:transparent; color:#4A6356; border:none; border-radius:999px; padding:.3rem .65rem; font-size:11px; font-weight:700; cursor:pointer; }
+  .seg-btn:hover { background:transparent; color:#14261E; }
+  .seg-btn.active { background:#1D3C2E; color:#fff; }
+  .pill-btn { border-radius:999px; padding:.38rem .85rem; font-size:12px; display:inline-flex; align-items:center; gap:.4rem; }
+  .pill-btn.ghost { background:#fff; color:#14261E; border:1px solid #DCE5E0; }
+  .pill-btn.ghost:hover { background:#F1F5F3; }
+  .pill-btn.soft { background:#E7F0EB; color:#1D3C2E; border:1px solid rgba(29,60,46,.2); }
+  .pill-btn.soft:hover { background:#1D3C2E; color:#fff; }
+  .rcpt-badge { padding:.1rem .4rem; border-radius:999px; background:#1D3C2E; color:#fff; font-family:ui-monospace,monospace; font-size:10px; }
+  .stack-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; background:#E7F0EB; border:1px solid rgba(29,60,46,.18); color:#14261E; border-radius:12px; padding:.65rem 1rem; margin-bottom:1rem; font-size:.82rem; }
+  .stack-banner.warn { background:#FEF3C7; border-color:#FDE68A; color:#92400E; }
+</style>
+</head>
+<body>
+<div class="pulse-bar" role="region" aria-label="Community Pulse Live Ticker">
+  <div class="pulse-in">
+    <div class="pulse-items">
+      <span><span class="pulse-dot"></span> <span class="pulse-lbl">GNO MAINNET (gnoland-1):</span> <span id="tk-gno-main" class="pulse-val">syncing…</span></span>
+      <span class="pulse-pill">DAO PACKAGES DEPLOYED</span>
+      <span><span class="pulse-lbl">ONYX:</span> <span id="tk-gno-onyx" class="pulse-val">syncing…</span></span>
+      <span><span class="pulse-lbl">ATOMONE:</span> <span id="tk-atone" class="pulse-val">syncing…</span></span>
+      <span><span class="pulse-lbl">PHOTON RATE:</span> <span id="tk-photon" class="pulse-val" style="color:#A7F3D0;">~5.6400 PHOTON / ATONE</span></span>
+    </div>
+    <a href="https://ehartman85.github.io/gnoland-atone-tracker/" target="_blank" rel="noopener noreferrer" class="pulse-link">
+      <span>Community Pulse</span><span aria-hidden="true">↗</span>
+    </a>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand-row">
+      <div class="brand">
+        <svg viewBox="0 0 200 200" width="40" height="40" xmlns="http://www.w3.org/2000/svg" aria-label="IDOX Sri Yantra">
+          <circle cx="100" cy="100" r="96" fill="#FFFFFF" stroke="#1D3C2E" stroke-width="3.5"/>
+          <circle cx="100" cy="100" r="88" fill="none" stroke="#1D3C2E" stroke-width="1.2"/>
+          <polygon points="100,14 18,124 182,124" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,36 40,148 160,148" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,58 62,166 138,166" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,76 74,114 126,114" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,186 18,76 182,76" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,150 54,36 146,36" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,166 44,58 156,58" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,124 72,88 128,88" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <polygon points="100,114 81,96 119,96" fill="none" stroke="#1D3C2E" stroke-width="1.8"/>
+          <circle cx="100" cy="103" r="4" fill="#1D3C2E"/>
+        </svg>
+        <div>
+          <div class="row" style="gap:.4rem;">
+            <h1>IDOX DAO Station</h1>
+            <span class="domain-tag">dao.idox.studio</span>
+          </div>
+          <small>Governance, Multisigs &amp; Treasury Firewalls on Gno.land</small>
+        </div>
+      </div>
+      <span class="vdiv" aria-hidden="true"></span>
+      <nav class="nav" aria-label="Idox Portals">
+        <a href="https://idox.studio">Hub</a>
+        <a href="https://grants.idox.studio">Grants</a>
+        <a href="https://launchpad.idox.studio">Launchpad</a>
+        <a href="./" class="active">DAO Station</a>
+      </nav>
+    </div>
+
+    <div class="row">
+      <div class="seg-net" role="group" aria-label="Network Switcher">
+        <button id="net-btn-mainnet" class="seg-btn active" onclick="switchNetwork('mainnet')">Mainnet (gnoland-1)</button>
+        <button id="net-btn-local" class="seg-btn" onclick="switchNetwork('local')">Local (gnodev)</button>
+      </div>
+      <button id="demoBtn" class="pill-btn ghost">Demo Mode: OFF</button>
+      <button id="connectBtn" class="pill-btn">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+        <span id="connectLbl">Connect Adena</span>
+      </button>
+      <button class="pill-btn soft" onclick="const c=$('txCard');c.style.display=c.style.display==='none'?'block':'none';">
+        <span>Receipts</span><span id="rcptCount" class="rcpt-badge">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="gpasBanner" class="stack-banner"><span><strong>DAO Stack:</strong> <code>p/dao</code> &amp; <code>p/guard</code> LIVE on gnoland-1 · syncing <code>r/dao_station</code>…</span></div>
+
+  <div class="row between" style="margin-bottom:.85rem;">
+    <div class="row">
+      <span id="acctPill" class="pill">Wallet: Read-Only</span>
+      <span id="realmLabel" class="mono"></span>
+    </div>
+    <button id="refreshBtn" class="sec">Refresh On-Chain State</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('proposals',this)">Proposals &amp; Firewall</button>
+    <button class="tab-btn" onclick="showTab('multisig',this)">Multisig Factory</button>
+    <button class="tab-btn" onclick="showTab('boards',this)">Boards &amp; Messaging</button>
+    <button class="tab-btn" onclick="showTab('signer',this)">MCP Signer Bridge</button>
+  </div>
+  <section id="pane-proposals" class="pane active">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Max Single Payout</div><div id="kMax" class="kpi-val">—</div><div class="kpi-note">Per-execution hard cap</div></div>
+      <div class="kpi"><div class="kpi-lbl">Rolling Spend Window</div><div id="kWin" class="kpi-val">—</div><div id="kSpent" class="kpi-note">Window usage</div></div>
+      <div class="kpi"><div class="kpi-lbl">Cooldown &amp; Status</div><div id="kStatus" class="kpi-val">—</div><div id="kCool" class="kpi-note">Circuit breaker state</div></div>
+      <div class="kpi"><div class="kpi-lbl">Voter Gate</div><div id="kGate" class="kpi-val">—</div><div class="kpi-note">Soulbound / Council gate</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Create Governance Proposal</h2>
+      <p class="sub">Proposals pass through quorum + timelock before executing against the <code>p/.../guard</code> treasury firewall.</p>
+      <div class="grid">
+        <div><label>Proposal Title</label><input id="pTitle" placeholder="e.g. Fund Phase 1 Security Audit" /></div>
+        <div><label>Action Type</label>
+          <select id="pType">
+            <option value="FUND_VAULT">FUND_VAULT (Spawn Milestone Escrow)</option>
+            <option value="TREASURY_SPEND">TREASURY_SPEND (Direct Guarded Draw)</option>
+            <option value="SIGNAL">SIGNAL (Governance Poll)</option>
+          </select>
+        </div>
+        <div><label>Amount in GNOT (auto-converts to ugnot)</label><input id="pGnot" type="number" step="0.1" min="0" value="2.5" /><span id="pUgnotHint" class="mono">= 2,500,000 ugnot</span></div>
+        <div><label>Spec CID (IPFS / Hash)</label><input id="pCid" value="QmSpecV1" /></div>
+        <div><label>Linked Discussion Room</label><input id="pRoom" value="board-1" /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;">
+        <button id="createPropBtn">Submit Proposal via Adena</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Proposals</h2>
+      <p class="sub">Vote Yes/No, finalize after voting closes, and execute once timelock clears.</p>
+      <div id="propsBox" class="sub">Loading proposals...</div>
+    </div>
+  </section>
+
+  <section id="pane-multisig" class="pane">
+    <div class="card">
+      <h2>Create M-of-N Multisig</h2>
+      <p class="sub">Spin up a dedicated on-chain council multisig for parameter setup, disputes, or emergency pause authority.</p>
+      <div class="grid">
+        <div><label>Multisig Name</label><input id="msName" placeholder="e.g. Core Grants Council 2-of-3" /></div>
+        <div><label>Signer Addresses (comma-separated g1...)</label><input id="msSigners" placeholder="g1..., g1..., g1..." /></div>
+        <div><label>Approval Threshold (M)</label><input id="msThresh" type="number" min="1" value="2" /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;"><button id="createMsBtn">Deploy Multisig</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Propose Multisig Action</h2>
+      <p class="sub">Signers propose transfers, realm calls, or signals; execution unlocks once M approvals are recorded.</p>
+      <div class="grid">
+        <div><label>Multisig ID</label><input id="msId" type="number" min="1" value="1" /></div>
+        <div><label>Action Type</label>
+          <select id="msAct"><option>TRANSFER</option><option>CALL_REALM</option><option>SIGNAL</option></select>
+        </div>
+        <div><label>Target Address or Realm</label><input id="msTarget" placeholder="g1... or gno.land/r/..." /></div>
+        <div><label>Amount (e.g. 500000ugnot)</label><input id="msAmt" placeholder="500000ugnot" /></div>
+        <div><label>Memo / Reason</label><input id="msMemo" placeholder="Tranche approval / policy update" /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;"><button id="proposeMsBtn">Propose Action</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Active Multisigs</h2>
+      <div id="msBox" class="sub">Loading multisigs...</div>
+    </div>
+  </section>
+  <section id="pane-boards" class="pane">
+    <div class="card">
+      <h2>Create Board or Private Vault Room</h2>
+      <p class="sub">Powered by <code>p/.../rooms</code> — public proposal boards or E2EE private council rooms.</p>
+      <div class="grid">
+        <div><label>Room ID</label><input id="rId" placeholder="e.g. prop-12 or council-ops" /></div>
+        <div><label>Mode</label>
+          <select id="rMode"><option value="1">1 — PUBLIC_BOARD</option><option value="2">2 — PRIVATE_VAULT (E2EE)</option></select>
+        </div>
+        <div><label>Gate Rule</label><input id="rGate" value="OPEN" placeholder="OPEN or MASTER_ELEC:FL" /></div>
+        <div><label>Context Ref (Proposal / Vault)</label><input id="rCtx" value="dao-main" /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;"><button id="createRoomBtn">Create Room</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Post to Room</h2>
+      <div class="grid">
+        <div><label>Room ID</label><input id="postRoomId" value="board-1" /></div>
+        <div><label>Message or IPFS CID</label><input id="postBody" placeholder="Share proposal feedback, audit link, or status update..." /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;">
+        <button id="postBtn">Post via Adena</button>
+        <button id="loadRoomBtn" class="sec">Load Thread</button>
+      </div>
+      <div id="roomsBox" style="margin-top:.85rem;" class="sub">Loading rooms...</div>
+    </div>
+  </section>
+
+  <section id="pane-signer" class="pane">
+    <div class="card">
+      <h2>MCP Unsigned Transaction Signer Bridge</h2>
+      <p class="sub">Paste unsigned <code>MsgCall</code> JSON from <code>idox-mcp</code> (<code>idox_build_proposal_tx</code>, <code>idox_build_vote_tx</code>, or <code>idox_build_submit_tx</code>). Inspect the plain-English summary before signing with Adena.</p>
+      <label>Unsigned MsgCall JSON</label>
+      <textarea id="mcpJson" placeholder='{"type":"/vm.m_call","caller":"g1...","pkg_path":"gno.land/r/.../dao_station","func":"Vote","args":["1","1"]}'></textarea>
+      <div class="row" style="margin-top:.75rem;">
+        <button id="previewMcpBtn" class="sec">Parse &amp; Preview</button>
+        <button id="signMcpBtn">Sign &amp; Broadcast via Adena</button>
+      </div>
+      <div id="mcpPreview" class="item" style="display:none;"></div>
+    </div>
+  </section>
+
+  <section class="card" id="txCard" style="display:none;">
+    <div class="row between">
+      <h2>Last Adena Transaction</h2>
+      <button class="sec" onclick="document.getElementById('txCard').style.display='none'">Dismiss</button>
+    </div>
+    <pre id="txPre"></pre>
+  </section>
+</main>
+<script>
+const NS = "g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne";
+const NETS = {
+  mainnet: { rpc: "https://rpc.gno.land:443", dao: `gno.land/r/${NS}/dao_station`, ms: `gno.land/r/${NS}/multisig`, boards: `gno.land/r/${NS}/idox_rooms` },
+  local:   { rpc: "http://127.0.0.1:26657",   dao: `gno.land/r/${NS}/dao_station`, ms: `gno.land/r/${NS}/multisig`, boards: `gno.land/r/${NS}/dao_boards` }
+};
+const DEMO = {
+  guard: { max_single_payout: 5000000, window_spend_limit: 20000000, window_spent: 2500000, cooldown_blocks: 100, paused: false },
+  gate:  { type: "SoulboundVoterGate", realm: `gno.land/r/${NS}/idox_creds`, members: 5 },
+  proposals: [
+    { id: 1, title: "Fund Phase 1 Security Audit Vault", status: "ACTIVE", action_type: "FUND_VAULT", action_payload: "2500000", room_ref: "board-1", yes_votes: 3, no_votes: 0, abstain_votes: 1 },
+    { id: 2, title: "Raise Rolling 24h Treasury Cap to 25 GNOT", status: "PASSED", action_type: "SIGNAL", action_payload: "25000000", room_ref: "board-1", yes_votes: 4, no_votes: 1, abstain_votes: 0 }
+  ],
+  multisigs: [
+    { id: 1, name: "Core Grants Council (2-of-3)", threshold: 2, signers: [NS, "g19vhjvvuzkf483arqmhyqty2zalz7m4cxzw03ep", "g1demo3..."], txs: [{ id: 1, action_type: "CALL_REALM", target: "idox_pools", amount: "0ugnot", memo: "Lock Pool #1 ParamsMutable", approvals: 1, executed: false }] }
+  ],
+  room: { id: "board-1", mode: 1, gate_rule: "MASTER_ELEC:FL", posts: [{ sender: NS, body_or_cid: "DAO Station UI synced with idox.studio palette — ready for proposals.", block_height: 2348425 }] }
+};
+
+let addr = "", demo = false, activeNet = "mainnet", rcptTotal = 0;
+const $ = (id) => document.getElementById(id);
+const cfg = () => NETS[activeNet];
+
+function switchNetwork(net) {
+  activeNet = net;
+  $("net-btn-mainnet").classList.toggle("active", net === "mainnet");
+  $("net-btn-local").classList.toggle("active", net === "local");
+  loadAll();
+}
+
+async function syncPulseTicker() {
+  const pull = async (url, id) => {
+    try {
+      const r = await fetch(url + "/status");
+      const j = await r.json();
+      const h = j?.result?.sync_info?.latest_block_height;
+      if (h) $(id).textContent = "#" + Number(h).toLocaleString();
+    } catch (_) {}
+  };
+  await Promise.all([
+    pull("https://rpc.gno.land", "tk-gno-main"),
+    pull("https://rpc.onyx.testnets.gno.land", "tk-gno-onyx"),
+    pull("https://atomone-rpc.allinbits.com", "tk-atone")
+  ]);
+}
+const fmtGnot = (u) => (Number(u || 0) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " GNOT";
+
+function showTab(name, btn) {
+  document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  $("pane-" + name).classList.add("active");
+  btn.classList.add("active");
+}
+
+async function qRender(realm, subpath) {
+  const data = btoa(`${realm}:${subpath}`);
+  const r = await fetch(cfg().rpc, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qrender", data } })
+  });
+  const j = await r.json();
+  const val = j?.result?.response?.ResponseBase?.Data;
+  if (!val) throw new Error(j?.result?.response?.ResponseBase?.Error?.value || "Realm inert or not yet live (check GPAS)");
+  return atob(val);
+}
+
+async function callRealm(pkgPath, func, args) {
+  if (demo) {
+    rcptTotal++; $("rcptCount").textContent = rcptTotal; $("txCard").style.display = "block";
+    $("txPre").textContent = JSON.stringify({ demo: true, pkgPath, func, args }, null, 2);
+    return;
+  }
+  if (!window.adena || !addr) return alert("Connect Adena wallet first (or enable Demo Mode).");
+  rcptTotal++; $("rcptCount").textContent = rcptTotal; $("txCard").style.display = "block";
+  $("txPre").textContent = `Broadcasting ${func} to ${pkgPath}...`;
+  try {
+    const res = await window.adena.DoContract({
+      messages: [{ type: "/vm.m_call", value: { caller: addr, send: "", pkg_path: pkgPath, func, args: args.map(String) } }],
+      gasFee: 1000000, gasWanted: 10000000, memo: `IDOX DAO: ${func}`
+    });
+    $("txPre").textContent = JSON.stringify(res, null, 2);
+    setTimeout(loadAll, 2500);
+  } catch (e) { $("txPre").textContent = "Error: " + (e?.message || e); }
+}
+
+function renderGuard(g) {
+  $("kMax").textContent = fmtGnot(g.max_single_payout ?? g.MaxSinglePayout);
+  $("kWin").textContent = fmtGnot(g.window_spend_limit ?? g.WindowSpendLimit);
+  $("kSpent").textContent = `Used: ${fmtGnot(g.window_spent ?? g.WindowSpent)}`;
+  const paused = g.paused ?? g.Paused;
+  $("kStatus").innerHTML = paused ? '<span class="pill danger">PAUSED</span>' : '<span class="pill">ACTIVE</span>';
+  $("kCool").textContent = `Cooldown: ${g.cooldown_blocks ?? g.CooldownBlocks ?? 0} blocks`;
+}
+
+function renderProps(list) {
+  if (!list.length) { $("propsBox").innerHTML = "<p>No proposals submitted yet.</p>"; return; }
+  $("propsBox").innerHTML = list.map(p => {
+    const tot = (p.yes_votes || 0) + (p.no_votes || 0) + (p.abstain_votes || 0);
+    const pct = tot ? Math.round(((p.yes_votes || 0) / tot) * 100) : 0;
+    return `<div class="item">
+      <div class="row between"><strong>#${p.id} — ${p.title}</strong><span class="pill">${p.status}</span></div>
+      <div class="mono" style="margin-top:.3rem;">${p.action_type} · ${fmtGnot(p.action_payload)} · Room: ${p.room_ref || "none"}</div>
+      <div class="bar"><span style="width:${pct}%"></span></div>
+      <div class="row between" style="margin-top:.45rem;">
+        <span class="mono">Yes ${p.yes_votes} · No ${p.no_votes} · Abstain ${p.abstain_votes}</span>
+        <div class="row">
+          <button onclick="callRealm(cfg().dao,'Vote',[${p.id},1])">Vote Yes</button>
+          <button class="danger" onclick="callRealm(cfg().dao,'Vote',[${p.id},2])">Vote No</button>
+          <button class="sec" onclick="callRealm(cfg().dao,'Finalize',[${p.id}])">Finalize</button>
+          <button class="sec" onclick="callRealm(cfg().dao,'Execute',[${p.id}])">Execute</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderMultisigs(list) {
+  if (!list.length) { $("msBox").innerHTML = "<p>No multisigs created yet.</p>"; return; }
+  $("msBox").innerHTML = list.map(m => `<div class="item">
+    <div class="row between"><strong>#${m.id} — ${m.name}</strong><span class="pill">${m.threshold}-of-${(m.signers || []).length}</span></div>
+    <div class="mono" style="margin-top:.25rem;">Signers: ${(m.signers || []).join(", ")}</div>
+    ${(m.txs || []).map(t => `<div class="row between" style="margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--sand);">
+      <span class="mono">Tx #${t.id}: ${t.action_type} → ${t.target} (${t.amount}) · ${t.memo} [${t.approvals}/${m.threshold}]</span>
+      <div class="row">
+        <button class="sec" onclick="callRealm(cfg().ms,'Approve',[${m.id},${t.id}])">Approve</button>
+        <button onclick="callRealm(cfg().ms,'Execute',[${m.id},${t.id}])">Execute</button>
+      </div>
+    </div>`).join("")}
+  </div>`).join("");
+}
+
+async function loadRoom() {
+  const rid = $("postRoomId").value.trim() || "board-1";
+  try {
+    const r = demo ? DEMO.room : JSON.parse(await qRender(cfg().boards, `json/room/${rid}`));
+    const posts = r.posts || [];
+    $("roomsBox").innerHTML = `<div class="mono">Room <strong>${r.id}</strong> (Gate: ${r.gate_rule || "OPEN"}) — ${posts.length} posts</div>` +
+      posts.map(p => `<div class="item"><div class="mono">${p.sender} · block #${p.block_height}</div><div style="margin-top:.25rem;">${p.body_or_cid}</div></div>`).join("");
+  } catch (e) { $("roomsBox").textContent = e.message; }
+}
+
+async function loadAll() {
+  $("realmLabel").textContent = cfg().dao;
+  $("gpasBanner").className = "stack-banner"; $("gpasBanner").innerHTML = `<span><strong>${activeNet === "mainnet" ? "Gno.land Mainnet (gnoland-1)" : "Local Devnet (gnodev)"}:</strong> <code>p/dao</code>, <code>p/guard</code>, and <code>r/dao_station</code> synced.</span><span class="pill">${demo ? "DEMO PREVIEW" : "LIVE RPC"}</span>`;
+  if (demo) {
+    renderGuard(DEMO.guard);
+    $("kGate").textContent = DEMO.gate.type;
+    renderProps(DEMO.proposals);
+    renderMultisigs(DEMO.multisigs);
+    loadRoom();
+    return;
+  }
+  try {
+    renderGuard(JSON.parse(await qRender(cfg().dao, "json/guard")));
+    const g = JSON.parse(await qRender(cfg().dao, "json/gate"));
+    $("kGate").textContent = g.type || g.mode || "Active";
+    renderProps(JSON.parse(await qRender(cfg().dao, "json/proposals")));
+  } catch (e) {
+    $("gpasBanner").className = "stack-banner warn";
+    $("gpasBanner").innerHTML = `<span><strong>Mainnet Stack:</strong> <code>p/dao</code> &amp; <code>p/guard</code> are <strong>LIVE</strong> · <code>r/dao_station</code> pending GPAS (${e.message}).</span><a href="https://gpas.gno.land/?path=${cfg().dao}" target="_blank" style="text-decoration:underline;font-weight:700;">Check GPAS queue →</a>`;
+    $("kMax").textContent = $("kWin").textContent = $("kStatus").textContent = $("kGate").textContent = "Pending";
+    $("propsBox").textContent = "Waiting for GPAS approval on dao_station.";
+  }
+  try { renderMultisigs(JSON.parse(await qRender(cfg().ms, "json/multisigs"))); }
+  catch (e) { $("msBox").textContent = "Multisig realm not yet live on this network (" + e.message + ")."; }
+  loadRoom();
+}
+
+$("pGnot").oninput = () => { $("pUgnotHint").textContent = `= ${Math.round(Number($("pGnot").value || 0) * 1e6).toLocaleString()} ugnot`; };
+$("demoBtn").onclick = () => { demo = !demo; $("demoBtn").textContent = `Demo Mode: ${demo ? "ON" : "OFF"}`; loadAll(); };
+$("connectBtn").onclick = async () => {
+  if (!window.adena) return alert("Adena wallet not detected.");
+  await window.adena.AddEstablish("IDOX DAO Station");
+  const a = await window.adena.GetAccount();
+  addr = a?.data?.address || "";
+  $("acctPill").textContent = addr ? `Wallet: ${addr.slice(0,10)}…${addr.slice(-6)}` : "Wallet: Failed";
+};
+$("createPropBtn").onclick = () => callRealm(cfg().dao, "CreateProposal", [$("pTitle").value, $("pCid").value, $("pType").value, String(Math.round(Number($("pGnot").value || 0) * 1e6)), $("pRoom").value]);
+$("createMsBtn").onclick = () => callRealm(cfg().ms, "CreateMultisig", [$("msName").value, $("msSigners").value, $("msThresh").value]);
+$("proposeMsBtn").onclick = () => callRealm(cfg().ms, "Propose", [$("msId").value, $("msAct").value, $("msTarget").value, $("msAmt").value, $("msMemo").value]);
+$("createRoomBtn").onclick = () => callRealm(cfg().boards, "CreateRoom", [$("rId").value, $("rMode").value, $("rGate").value, $("rCtx").value]);
+$("postBtn").onclick = () => callRealm(cfg().boards, "PostPublic", [$("postRoomId").value, $("postBody").value]);
+$("loadRoomBtn").onclick = loadRoom;
+$("previewMcpBtn").onclick = () => {
+  try {
+    const m = JSON.parse($("mcpJson").value);
+    $("mcpPreview").style.display = "block";
+    $("mcpPreview").innerHTML = `<strong>Plain-English Preview</strong><div class="mono" style="margin-top:.35rem;">Realm: ${m.pkg_path}<br>Function: ${m.func}<br>Args: ${JSON.stringify(m.args)}</div>`;
+  } catch (e) { alert("Invalid JSON: " + e.message); }
+};
+$("signMcpBtn").onclick = () => {
+  try {
+    const m = JSON.parse($("mcpJson").value);
+    callRealm(m.pkg_path, m.func, m.args || []);
+  } catch (e) { alert("Invalid JSON: " + e.message); }
+};
+$("refreshBtn").onclick = loadAll;
+syncPulseTicker(); setInterval(syncPulseTicker, 15000);
+loadAll();
+</script>
+</body>
+</html>
