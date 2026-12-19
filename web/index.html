@@ -160,7 +160,7 @@
 </header>
 
 <main class="wrap">
-  <div id="gpasBanner" class="stack-banner"><span><strong>DAO Stack:</strong> <code>p/dao</code> &amp; <code>p/guard</code> LIVE on gnoland-1 · syncing <code>r/dao_station</code>…</span></div>
+  <div id="gpasBanner" class="stack-banner"><span><strong>DAO Stack:</strong> Syncing <code>r/dao_station</code>, <code>r/multisig</code>, and <code>r/dao_boards</code> on gnoland-1…</span></div>
 
   <div class="row between" style="margin-bottom:.85rem;">
     <div class="row">
@@ -298,7 +298,7 @@
 <script>
 const NS = "g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne";
 const NETS = {
-  mainnet: { rpc: "https://rpc.gno.land:443", dao: `gno.land/r/${NS}/dao_station`, ms: `gno.land/r/${NS}/multisig`, boards: `gno.land/r/${NS}/idox_rooms` },
+  mainnet: { rpc: "https://rpc.gno.land:443", dao: `gno.land/r/${NS}/dao_station`, ms: `gno.land/r/${NS}/multisig`, boards: `gno.land/r/${NS}/dao_boards` },
   local:   { rpc: "http://127.0.0.1:26657",   dao: `gno.land/r/${NS}/dao_station`, ms: `gno.land/r/${NS}/multisig`, boards: `gno.land/r/${NS}/dao_boards` }
 };
 const DEMO = {
@@ -412,7 +412,7 @@ function renderProps(list) {
 }
 
 function renderMultisigs(list) {
-  if (!list.length) { $("msBox").innerHTML = "<p>No multisigs created yet.</p>"; return; }
+  if (!list.length) { $("msBox").innerHTML = "<p class=\"sub\">No shared wallets created on this network yet. Use the form above to launch an M-of-N wallet.</p>"; return; }
   $("msBox").innerHTML = list.map(m => `<div class="item">
     <div class="row between"><strong>#${m.id} — ${m.name}</strong><span class="pill">${m.threshold}-of-${(m.signers || []).length}</span></div>
     <div class="mono" style="margin-top:.25rem;">Signers: ${(m.signers || []).join(", ")}</div>
@@ -438,7 +438,7 @@ async function loadRoom() {
 
 async function loadAll() {
   $("realmLabel").textContent = cfg().dao;
-  $("gpasBanner").className = "stack-banner"; $("gpasBanner").innerHTML = `<span><strong>${activeNet === "mainnet" ? "Gno.land Mainnet" : "Local Devnet (gnodev)"}:</strong> <code>p/dao</code>, <code>p/guard</code>, and <code>r/dao_station</code> synced.</span><span class="pill">${demo ? "DEMO PREVIEW" : "LIVE RPC"}</span>`;
+  $("gpasBanner").className = "stack-banner"; $("gpasBanner").innerHTML = `<span><strong>${activeNet === "mainnet" ? "Gno.land Mainnet" : "Local Devnet (gnodev)"}:</strong> <code>r/dao_station</code>, <code>r/multisig</code>, and <code>r/dao_boards</code> live &amp; synced.</span><span class="pill">${demo ? "DEMO PREVIEW" : "LIVE RPC"}</span>`;
   if (demo) {
     renderGuard(DEMO.guard);
     $("kGate").textContent = DEMO.gate.type;
@@ -456,7 +456,7 @@ async function loadAll() {
   }
   try {
     const g = JSON.parse(await qRender(cfg().dao, "json/gate"));
-    $("kGate").textContent = g.type || g.mode || "Verified Members";
+    $("kGate").textContent = g.cred_type ? `${g.cred_type}${g.jurisdiction ? " (" + g.jurisdiction + ")" : ""}` : "Allowlist Mode";
   } catch (_) {
     $("kGate").textContent = liveOk ? "Verified Members" : "—";
   }
@@ -473,7 +473,7 @@ async function loadAll() {
     $("gpasBanner").innerHTML = `<span><strong>Connection Notice:</strong> Could not read <code>r/dao_station</code> from ${cfg().rpc}.</span><button class="sec" onclick="loadAll()">Retry</button>`;
   }
   try { renderMultisigs(JSON.parse(await qRender(cfg().ms, "json/multisigs"))); }
-  catch (e) { $("msBox").textContent = "Multisig realm not yet live on this network (" + e.message + ")."; }
+  catch (e) { $("msBox").textContent = "Unable to load shared wallets (" + e.message + ")."; }
   loadRoom();
 }
 
