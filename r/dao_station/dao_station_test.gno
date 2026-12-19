@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/edwin/dao"
+	"gno.land/p/g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne/dao"
 )
 
 func mustPanic(t *testing.T, label string, fn func()) {

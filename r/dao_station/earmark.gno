@@ -192,3 +192,22 @@ func RenderDAOJSON(slug string) string {
 		spec.ClawedBack, spec.ClawbackReason, srcSB.String(), ledSB.String(),
 	)
 }
+
+func RenderDAOsJSON() string {
+	if daosBySlug == nil || daosBySlug.Size() == 0 {
+		return "[]"
+	}
+	var sb strings.Builder
+	sb.WriteString("[")
+	first := true
+	daosBySlug.Iterate("", "", func(slug string, _ any) bool {
+		if !first {
+			sb.WriteString(",")
+		}
+		first = false
+		sb.WriteString(RenderDAOJSON(slug))
+		return false
+	})
+	sb.WriteString("]")
+	return sb.String()
+}

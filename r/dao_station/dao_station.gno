@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/edwin/dao"
-	"gno.land/p/edwin/guard"
+	"gno.land/p/g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne/dao"
+	"gno.land/p/g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne/guard"
 	"gno.land/p/nt/ufmt/v0"
 )
 
@@ -138,6 +138,12 @@ func Execute(cur realm, propID uint64) string {
 func Render(path string) string {
 	if path == "json/guard" {
 		return firewall.RenderJSON()
+	}
+	if path == "json/daos" {
+		return RenderDAOsJSON()
+	}
+	if strings.HasPrefix(path, "json/dao/") {
+		return RenderDAOJSON(strings.TrimPrefix(path, "json/dao/"))
 	}
 	if path == "json/gate" {
 		return ufmt.Sprintf(
