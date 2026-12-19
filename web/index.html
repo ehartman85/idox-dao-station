@@ -174,6 +174,7 @@
     <button class="tab-btn active" onclick="showTab('proposals',this)">Proposals &amp; Safety Rules</button>
     <button class="tab-btn" onclick="showTab('multisig',this)">Shared Wallets</button>
     <button class="tab-btn" onclick="showTab('boards',this)">Community Boards</button>
+    <button class="tab-btn" id="tab-portal-btn" onclick="showTab('portal',this)">DAO Portal</button>
     <button class="tab-btn" onclick="showTab('signer',this)">AI Assistant Signer</button>
   </div>
   <section id="pane-proposals" class="pane active">
@@ -293,6 +294,56 @@
       <button class="sec" onclick="document.getElementById('txCard').style.display='none'">Dismiss</button>
     </div>
     <pre id="txPre"></pre>
+  </section>
+  <section id="pane-portal" class="pane">
+    <div class="card">
+      <div class="row between">
+        <div>
+          <h2>Per-DAO Portal &amp; Transparency Ledger</h2>
+          <p class="sub">Every DAO gets a custom name, a mandatory public accountability board, upstream clawback guardrails, an assigned M-of-N multisig, and Soulbound signer badges.</p>
+        </div>
+        <div class="row">
+          <select id="portalDaoSel" style="min-width:210px;"></select>
+          <button id="portalCopyLinkBtn" class="sec">Copy Portal Link</button>
+        </div>
+      </div>
+      <div id="portalOverview" class="kpi-grid" style="margin-top:.85rem;"></div>
+      <div id="portalBadgesRow" class="row" style="margin-top:.65rem;flex-wrap:wrap;gap:.5rem;"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Public Accountability Board &amp; Spend Ledger</h2>
+        <p class="sub">Permanent record of approved pools, funds spent, and plain-English reasons.</p>
+        <div id="portalLedgerBox" class="sub">Select a DAO to inspect its ledger...</div>
+        <div class="row" style="margin-top:.75rem;">
+          <button id="portalOpenBoardBtn" class="sec">Open Public Board</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Private Council Room (Badge-Gated)</h2>
+        <p class="sub">E2EE coordination room unlocked only for wallets holding this DAO's Soulbound signer badge.</p>
+        <div id="portalPrivateBox" class="item">Connect Adena (or enable Demo Mode) to verify your DAO badge.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Launch a Named DAO &amp; Earmark Wallet</h2>
+      <p class="sub">Registers your DAO name, mandatory public board, and optional private council room on-chain.</p>
+      <div class="grid">
+        <div><label>DAO Slug (URL ID)</label><input id="dSlug" placeholder="e.g. builders-guild" /></div>
+        <div><label>DAO Display Name</label><input id="dName" placeholder="e.g. Builders Guild DAO" /></div>
+        <div><label>Tagline</label><input id="dTag" placeholder="Open milestone grants" /></div>
+        <div><label>Manifesto / Charter CID</label><input id="dCid" placeholder="QmCharter..." /></div>
+        <div><label>Treasury / Multisig Address</label><input id="dTreas" placeholder="g1..." /></div>
+        <div><label>Mandatory Public Board Ref</label><input id="dPubBoard" placeholder="dao_boards:room/builders-public" /></div>
+        <div><label>Optional Private Council Room Ref</label><input id="dPrivRoom" placeholder="idox_rooms:room/builders-private" /></div>
+      </div>
+      <div class="row" style="margin-top:.85rem;">
+        <button id="launchDaoBtn">Launch Named DAO via Adena</button>
+      </div>
+    </div>
   </section>
 </main>
 <script>
@@ -509,5 +560,128 @@ $("refreshBtn").onclick = loadAll;
 syncPulseTicker(); setInterval(syncPulseTicker, 15000);
 loadAll();
 </script>
+<!-- IDOX-DAO-PORTAL-JS -->
+<script>
+(function () {
+  const DEMO_DAOS = [{
+    dao_id: 1,
+    slug: "builders-guild",
+    display_name: "Builders Guild DAO",
+    tagline: "Milestone-gated community grants on Gno.land",
+    founder: NS,
+    treasury: NS,
+    public_board_ref: "builders-public",
+    private_vault_room_ref: "builders-council-e2ee",
+    multisig_realm: `gno.land/r/${NS}/multisig`,
+    multisig_id: 1,
+    multisig_threshold: 2,
+    founder_badge: "DAO_FOUNDER:builders-guild",
+    signer_badge: "DAO_SIGNER:builders-guild",
+    clawed_back: false,
+    clawback_reason: "",
+    funding_sources: [
+      { id: 1, kind: 0, pool_id: "gno-community-pool-1", public_board_ref: "builders-public", allocated_ugnot: 10000000, disbursed_ugnot: 4000000, clawed_back_ugnot: 0, approved: true, active: true }
+    ],
+    spend_ledger: [
+      { seq: 1, pool_id: "gno-community-pool-1", recipient: NS, amount_ugnot: 4000000, action_type: "TREASURY_SPEND", reason: "Milestone 1 testnet deliverable & security review", evidence_cid: "QmProof1", board_ref: "builders-public", block: 2365100 }
+    ]
+  }];
+
+  let cachedDaos = [];
+
+  function fmtG(u) { return (Number(u || 0) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " GNOT"; }
+
+  function renderSelectedDAO(slug) {
+    const d = cachedDaos.find(x => x.slug === slug) || cachedDaos[0];
+    if (!d) {
+      $("portalOverview").innerHTML = '<div class="sub">No named DAOs registered on this realm yet. Enable <strong>Demo Mode</strong> to preview the portal or launch the first DAO below.</div>';
+      $("portalBadgesRow").innerHTML = "";
+      $("portalLedgerBox").textContent = "No spend ledger entries yet.";
+      $("portalPrivateBox").textContent = "Launch a DAO with a private room ref to configure badge-gated council access.";
+      return;
+    }
+    const alloc = (d.funding_sources || []).reduce((a, b) => a + Number(b.allocated_ugnot || 0), 0);
+    const spent = (d.funding_sources || []).reduce((a, b) => a + Number(b.disbursed_ugnot || 0), 0);
+    $("portalOverview").innerHTML = `
+      <div class="kpi"><div class="kpi-lbl">DAO Name</div><div class="kpi-val" style="font-size:1.05rem;">${d.display_name}</div><div class="kpi-note mono">${d.slug}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Approved Pool Budget</div><div class="kpi-val">${fmtG(alloc)}</div><div class="kpi-note">Spent: ${fmtG(spent)}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Assigned Multisig</div><div class="kpi-val">${d.multisig_id ? "#" + d.multisig_id + " (" + d.multisig_threshold + "-of-N)" : "Unbound"}</div><div class="kpi-note">Shared council wallet</div></div>
+      <div class="kpi"><div class="kpi-lbl">Clawback Guard</div><div class="kpi-val">${d.clawed_back ? "CLAWED BACK" : "ACTIVE"}</div><div class="kpi-note">${d.clawed_back ? d.clawback_reason : "Gno.land / IDOX protected"}</div></div>
+    `;
+    $("portalBadgesRow").innerHTML = `
+      <span class="pill">Founder Badge: <code>${d.founder_badge || "DAO_FOUNDER:" + d.slug}</code></span>
+      <span class="pill">Signer Badge: <code>${d.signer_badge || "DAO_SIGNER:" + d.slug}</code></span>
+      <span class="pill">Public Board: <code>${d.public_board_ref || "—"}</code></span>
+    `;
+    const ledger = d.spend_ledger || [];
+    $("portalLedgerBox").innerHTML = ledger.length ? ledger.map(e => `
+      <div class="item">
+        <div class="row between"><strong>#${e.seq} · ${e.action_type} · ${fmtG(e.amount_ugnot)}</strong><span class="mono">block #${e.block}</span></div>
+        <div style="margin-top:.25rem;">${e.reason}</div>
+        <div class="mono" style="margin-top:.25rem;">Pool: ${e.pool_id} · CID: ${e.evidence_cid || "none"} · Board: ${e.board_ref}</div>
+      </div>`).join("") : '<p class="sub">No disbursements recorded yet.</p>';
+
+    const hasAccess = demo || (addr && addr === d.founder);
+    $("portalPrivateBox").innerHTML = !d.private_vault_room_ref
+      ? "No private council room attached to this DAO."
+      : hasAccess
+        ? `<strong>Unlocked via Soulbound Badge</strong><div class="mono" style="margin-top:.3rem;">Room: ${d.private_vault_room_ref}<br>Badge: ${d.signer_badge || "DAO_SIGNER:" + d.slug}</div><p class="sub" style="margin-top:.35rem;">E2EE private room is active for earmarked council signers.</p>`
+        : `<strong>Locked (Soulbound Badge Required)</strong><p class="sub" style="margin-top:.3rem;">Connect an Adena wallet holding <code>${d.signer_badge || "DAO_SIGNER:" + d.slug}</code> to enter <code>${d.private_vault_room_ref}</code>.</p>`;
+
+    $("portalOpenBoardBtn").onclick = () => {
+      const b = (d.public_board_ref || "board-1").split("/").pop();
+      if ($("postRoomId")) $("postRoomId").value = b;
+      const btn = Array.from(document.querySelectorAll(".tab-btn")).find(x => x.textContent.includes("Boards"));
+      if (btn) btn.click();
+      if (typeof loadRoom === "function") loadRoom();
+    };
+  }
+
+  async function loadPortal() {
+    if (demo) {
+      cachedDaos = DEMO_DAOS;
+    } else {
+      try {
+        const raw = await qRender(cfg().dao, "json/daos");
+        const parsed = JSON.parse(raw);
+        cachedDaos = Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        cachedDaos = [];
+      }
+    }
+    const sel = $("portalDaoSel");
+    const urlSlug = new URLSearchParams(location.search).get("dao") || "";
+    sel.innerHTML = cachedDaos.length
+      ? cachedDaos.map(d => `<option value="${d.slug}">${d.display_name} (${d.slug})</option>`).join("")
+      : '<option value="">No DAOs yet (try Demo Mode)</option>';
+    if (urlSlug && cachedDaos.some(d => d.slug === urlSlug)) sel.value = urlSlug;
+    renderSelectedDAO(sel.value);
+  }
+
+  $("portalDaoSel").onchange = () => renderSelectedDAO($("portalDaoSel").value);
+  $("portalCopyLinkBtn").onclick = () => {
+    const slug = $("portalDaoSel").value;
+    const url = `${location.origin}${location.pathname}${slug ? "?dao=" + encodeURIComponent(slug) : ""}`;
+    navigator.clipboard?.writeText(url);
+    $("portalCopyLinkBtn").textContent = "Copied!";
+    setTimeout(() => ($("portalCopyLinkBtn").textContent = "Copy Portal Link"), 1500);
+  };
+  $("launchDaoBtn").onclick = () => callRealm(cfg().dao, "LaunchDAO", [
+    $("dSlug").value.trim(), $("dName").value.trim(), $("dTag").value.trim(),
+    $("dCid").value.trim() || "none", $("dTreas").value.trim() || NS,
+    $("dPubBoard").value.trim(), $("dPrivRoom").value.trim()
+  ]);
+
+  const origLoadAll = window.loadAll;
+  if (typeof origLoadAll === "function") {
+    window.loadAll = async function () { await origLoadAll(); await loadPortal(); };
+  }
+  loadPortal();
+  if (new URLSearchParams(location.search).get("dao")) {
+    $("tab-portal-btn")?.click();
+  }
+})();
+</script>
+
 </body>
 </html>
