@@ -141,6 +141,7 @@ func LaunchDAO(
 	publicBoardRef string,
 	privateVaultRoomRef string,
 ) uint64 {
+	ensureLaunchRegistry()
 	if slug == "" || displayName == "" {
 		panic("slug and displayName are required")
 	}
@@ -364,4 +365,38 @@ func ClawbackMaliciousDAO(
 		"reason", reason,
 	)
 	return seq
+}
+
+func ensureLaunchRegistry() {
+	if daosBySlug == nil {
+		daosBySlug = avl.NewTree()
+	}
+	if defaultGovCfg.GovernanceRealm == "" {
+		defaultGovCfg = GovernanceConfig{
+			AuthorityMode:             AuthorityHybridGovDAO,
+			GovernanceRealm:           admin,
+			IdoxProtocolGovRealm:      admin,
+			GnolandGovRealm:           admin,
+			RequireGovSignOff:         false,
+			TimelockBlocks:            10,
+			EmergencyPaused:           false,
+			AllowUpstreamClawback:     true,
+			AllowNameChangeByProposal: true,
+		}
+	}
+}
+
+// ConfigureLaunchGovernance lets admin set the upstream IDOX and Gno.land governance realms.
+func ConfigureLaunchGovernance(
+	cur realm,
+	idoxGov address,
+	gnolandGov address,
+	stationGov address,
+	requireSignOff bool,
+	timelockBlocks int64,
+) {
+	if cur.Previous().Address() != admin {
+		panic("unauthorized: admin only")
+	}
+	initLaunchRegistry(idoxGov, gnolandGov, stationGov, requireSignOff, timelockBlocks)
 }
