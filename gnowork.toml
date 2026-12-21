@@ -6,4 +6,5 @@ members = [
     "./r/dao_station",
     "./r/dao_boards",
     "./r/multisig",
+    "./r/idox_treasury",
 ]
