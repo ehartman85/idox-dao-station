@@ -18,11 +18,11 @@ func TestTreasurySweepAndGuardrails(cur realm, t *testing.T) {
 	lpAddr := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
 	agentAddr := address("g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne")
 
-	// Configure 50% credit pool, 30% $IDOX LP, 20% agent gas
+	// Configure 50% grants pool, 30% ecosystem reserve, 20% agent gas
 	testing.SetRealm(testing.NewUserRealm(admin))
 	SetSplits(
 		cross(cur),
-		"credit_pool,idox_lp,agent_gas",
+		"grants_pool,eco_reserve,agent_gas",
 		poolAddr.String()+","+lpAddr.String()+","+agentAddr.String(),
 		"5000,3000,2000",
 	)

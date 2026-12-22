@@ -192,7 +192,7 @@
         <div><label>Proposal Title</label><input id="pTitle" placeholder="e.g. Fund Community Security Review" /></div>
         <div><label>What should this proposal do?</label>
           <select id="pType">
-            <option value="FUND_VAULT">Fund a Milestone Project (Protected Escrow)</option>
+            <option value="FUND_VAULT">Fund a Milestone Project (Protected Account)</option>
             <option value="TREASURY_SPEND">Send a Direct Treasury Payment</option>
             <option value="SIGNAL">Community Poll (No Funds Moved)</option>
           </select>
@@ -360,7 +360,7 @@ const DEMO = {
     { id: 2, title: "Raise Rolling 24h Treasury Cap to 25 GNOT", status: "PASSED", action_type: "SIGNAL", action_payload: "25000000", room_ref: "board-1", yes_votes: 4, no_votes: 1, abstain_votes: 0 }
   ],
   multisigs: [
-    { id: 1, name: "Core Grants Council (2-of-3)", threshold: 2, signers: [NS, "g19vhjvvuzkf483arqmhyqty2zalz7m4cxzw03ep", "g1demo3..."], txs: [{ id: 1, action_type: "CALL_REALM", target: "idox_pools", amount: "0ugnot", memo: "Lock Pool #1 ParamsMutable", approvals: 1, executed: false }] }
+    { id: 1, name: "Core Grants Council (2-of-3)", threshold: 2, signers: [NS, "g19vhjvvuzkf483arqmhyqty2zalz7m4cxzw03ep", "g1demo3..."], txs: [{ id: 1, action_type: "CALL_REALM", target: "dao_station", amount: "0ugnot", memo: "Update Guardrail Spend Cap", approvals: 1, executed: false }] }
   ],
   room: { id: "board-1", mode: 1, gate_rule: "MASTER_ELEC:FL", posts: [{ sender: NS, body_or_cid: "DAO Station UI synced with idox.studio palette — ready for proposals.", block_height: 2348425 }] }
 };

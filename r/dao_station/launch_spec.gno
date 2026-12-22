@@ -43,7 +43,7 @@ type TreasuryFundingSource struct {
 	ID              uint64
 	Kind            FundingSourceKind
 	SourceRealm     address // Funding source / pool realm
-	PoolID          string  // Upstream pool or tranche identifier
+	PoolID          string  // Upstream funding pool or milestone identifier
 	PublicBoardRef  string  // Mandatory public board attached to this pool
 	AllocatedUgnot  int64
 	DisbursedUgnot  int64

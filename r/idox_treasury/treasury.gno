@@ -57,7 +57,7 @@ func SetAdmin(cur realm, newAdmin address) {
 }
 
 // SetSplits configures percentage sleeves in basis points (must sum to 10000).
-// Example: labels="credit_pool,idox_lp,agent_gas", targets="g1...,g1...,g1...", bps="5000,3000,2000"
+// Example: labels="grants_pool,eco_reserve,agent_gas", targets="g1...,g1...,g1...", bps="5000,3000,2000"
 func SetSplits(cur realm, labelsCSV, targetsCSV, bpsCSV string) {
 	requireAdmin(cur)
 	labels := strings.Split(labelsCSV, ",")
