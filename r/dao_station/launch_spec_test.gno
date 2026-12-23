@@ -125,12 +125,63 @@ func TestDAOLaunchPoolApprovalAndClawback(cur realm, t *testing.T) {
 	}
 
 	spec := getDAOBySlug("builders-guild")
-	if !spec.ClawedBack || !spec.Gov.EmergencyPaused {
+	if !spec.ClawedBack || !spec.Gov.IsPaused() {
 		t.Fatal("expected DAO to be marked clawed back and emergency paused")
 	}
 	if revive(func() {
 		RecordDAOSpend(cross(cur), "builders-guild", gnoSrcID, founder, 1_000, "TREASURY_SPEND", "Post-clawback attempt", "QmX")
 	}) == nil {
 		t.Fatal("expected panic when spending from a clawed-back DAO")
+	}
+}
+
+
+func TestDAOBoundedPauseAndAutoExpiry(cur realm, t *testing.T) {
+	founder := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
+	idoxGov := address("g19ursku6szdccz6q3srf8wp870ns0vut3afpwz6")
+	gnoGov := address("g1sn5uk23fqjr9u28y4g8lp53taxfugg80vplfp0")
+	stationGov := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
+	treasury := address("g1stjpk272rj9nfsca8q7yzeesp7nfv0ysz08mne")
+
+	initLaunchRegistry(idoxGov, gnoGov, stationGov, true, 100)
+
+	testing.SetRealm(testing.NewUserRealm(founder))
+	LaunchDAO(cross(cur), "bounded-pause-dao", "Bounded Pause DAO", "tag", "QmM", treasury, "dao_boards:room/9", "")
+
+	testing.SetRealm(testing.NewUserRealm(idoxGov))
+	srcID := AttachApprovedFundingSource(
+		cross(cur), "bounded-pause-dao", SourceIdoxProtocolTreasury,
+		idoxGov, "idox-pool-9", "dao_boards:room/10", 10_000_000, "idox-prop-9",
+	)
+
+	// Stranger cannot pause; governance cannot exceed MaxDAOPauseBlocks
+	testing.SetRealm(testing.NewUserRealm(founder))
+	if revive(func() { TriggerDAOPause(cross(cur), "bounded-pause-dao", 25) }) == nil {
+		t.Fatal("expected panic for unauthorized pause caller")
+	}
+
+	testing.SetRealm(testing.NewUserRealm(stationGov))
+	if revive(func() { TriggerDAOPause(cross(cur), "bounded-pause-dao", MaxDAOPauseBlocks+1) }) == nil {
+		t.Fatal("expected panic when exceeding MaxDAOPauseBlocks")
+	}
+
+	// Bounded 25-block pause blocks spend, then auto-expires without admin action
+	TriggerDAOPause(cross(cur), "bounded-pause-dao", 25)
+	if !getDAOBySlug("bounded-pause-dao").Gov.IsPaused() {
+		t.Fatal("expected DAO to be paused")
+	}
+	if revive(func() {
+		RecordDAOSpend(cross(cur), "bounded-pause-dao", srcID, founder, 1_000_000, "TREASURY_SPEND", "Paused spend", "Qm1")
+	}) == nil {
+		t.Fatal("expected RecordDAOSpend to panic while paused")
+	}
+
+	testing.SkipHeights(25)
+	if getDAOBySlug("bounded-pause-dao").Gov.IsPaused() {
+		t.Fatal("expected bounded DAO pause to auto-expire")
+	}
+	seq := RecordDAOSpend(cross(cur), "bounded-pause-dao", srcID, founder, 1_000_000, "TREASURY_SPEND", "Resumed spend", "Qm2")
+	if seq != 1 {
+		t.Fatalf("expected spend to succeed after auto-expiry, got seq %d", seq)
 	}
 }

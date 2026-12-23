@@ -34,10 +34,17 @@ type GovernanceConfig struct {
 	GnolandGovRealm           address // Required authority for Gno.land community pool approvals & clawbacks
 	RequireGovSignOff         bool
 	TimelockBlocks            int64
-	EmergencyPaused           bool
+	PausedUntilBlock          int64
 	AllowUpstreamClawback     bool // Must remain true for upstream-funded DAOs
 	AllowNameChangeByProposal bool
 }
+
+const MaxDAOPauseBlocks int64 = 302400 // ~7 days at ~2s/block
+
+func (g GovernanceConfig) IsPaused() bool {
+	return runtime.ChainHeight() < g.PausedUntilBlock
+}
+
 
 type TreasuryFundingSource struct {
 	ID              uint64
@@ -110,7 +117,6 @@ func initLaunchRegistry(
 		GnolandGovRealm:           gnolandGov,
 		RequireGovSignOff:         requireSignOff,
 		TimelockBlocks:            timelockBlocks,
-		EmergencyPaused:           false,
 		AllowUpstreamClawback:     true,
 		AllowNameChangeByProposal: true,
 	}
@@ -259,7 +265,7 @@ func RecordDAOSpend(
 	evidenceCID string,
 ) uint64 {
 	spec := getDAOBySlug(slug)
-	if spec.Gov.EmergencyPaused || spec.ClawedBack {
+	if spec.Gov.IsPaused() || spec.ClawedBack {
 		panic("dao treasury paused or clawed back")
 	}
 	if amountUgnot <= 0 || reason == "" {
@@ -340,7 +346,7 @@ func ClawbackMaliciousDAO(
 
 	src.Active = false
 	src.ClawedBackUgnot += amountUgnot
-	spec.Gov.EmergencyPaused = true
+	spec.Gov.PausedUntilBlock = runtime.ChainHeight() + MaxDAOPauseBlocks
 	spec.ClawedBack = true
 	spec.ClawbackReason = reason
 
@@ -379,7 +385,6 @@ func ensureLaunchRegistry() {
 			GnolandGovRealm:           admin,
 			RequireGovSignOff:         false,
 			TimelockBlocks:            10,
-			EmergencyPaused:           false,
 			AllowUpstreamClawback:     true,
 			AllowNameChangeByProposal: true,
 		}
@@ -399,4 +404,43 @@ func ConfigureLaunchGovernance(
 		panic("unauthorized: admin only")
 	}
 	initLaunchRegistry(idoxGov, gnolandGov, stationGov, requireSignOff, timelockBlocks)
+}
+
+
+// TriggerDAOPause lets the DAO's station governance or upstream governance pause
+// treasury spends for up to MaxDAOPauseBlocks without permanently clawing back the DAO.
+func TriggerDAOPause(cur realm, slug string, durationBlocks int64) int64 {
+	spec := getDAOBySlug(slug)
+	caller := cur.Previous().Address()
+	if caller != spec.Gov.GovernanceRealm &&
+		(spec.Gov.IdoxProtocolGovRealm == "" || caller != spec.Gov.IdoxProtocolGovRealm) &&
+		(spec.Gov.GnolandGovRealm == "" || caller != spec.Gov.GnolandGovRealm) {
+		panic("unauthorized: governance realm only")
+	}
+	if durationBlocks <= 0 || durationBlocks > MaxDAOPauseBlocks {
+		panic("pause duration must be between 1 and MaxDAOPauseBlocks")
+	}
+	until := runtime.ChainHeight() + durationBlocks
+	if until > spec.Gov.PausedUntilBlock {
+		spec.Gov.PausedUntilBlock = until
+	}
+	chain.Emit(
+		"dao_paused",
+		"slug", slug,
+		"paused_until_block", strconv.FormatInt(spec.Gov.PausedUntilBlock, 10),
+	)
+	return spec.Gov.PausedUntilBlock
+}
+
+// ClearDAOPause lifts a temporary pause early; clawed-back DAOs remain frozen.
+func ClearDAOPause(cur realm, slug string) {
+	spec := getDAOBySlug(slug)
+	if spec.ClawedBack {
+		panic("cannot clear pause on clawed-back dao")
+	}
+	if cur.Previous().Address() != spec.Gov.GovernanceRealm {
+		panic("unauthorized: station governance realm only")
+	}
+	spec.Gov.PausedUntilBlock = 0
+	chain.Emit("dao_resumed", "slug", slug)
 }
