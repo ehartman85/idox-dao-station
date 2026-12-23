@@ -48,13 +48,37 @@ func requireAdmin(cur realm) {
 }
 
 // SetAdmin transfers control (e.g. to dao_station or a multisig realm).
+var pendingAdmin address
+
+// SetAdmin initiates a 2-step transfer (kept for backwards compatibility).
 func SetAdmin(cur realm, newAdmin address) {
+	ProposeAdmin(cur, newAdmin)
+}
+
+func ProposeAdmin(cur realm, candidate address) {
 	requireAdmin(cur)
-	if !newAdmin.IsValid() {
+	if !candidate.IsValid() {
 		panic("invalid admin address")
 	}
-	admin = newAdmin
+	pendingAdmin = candidate
 }
+
+func CancelAdminTransfer(cur realm) {
+	requireAdmin(cur)
+	pendingAdmin = ""
+}
+
+func AcceptAdmin(cur realm) {
+	caller := cur.Previous().Address()
+	if pendingAdmin == "" || caller != pendingAdmin {
+		panic("unauthorized: caller is not pending admin")
+	}
+	admin = pendingAdmin
+	pendingAdmin = ""
+}
+
+func Admin() address        { return admin }
+func PendingAdmin() address { return pendingAdmin }
 
 // SetSplits configures percentage sleeves in basis points (must sum to 10000).
 // Example: labels="grants_pool,eco_reserve,agent_gas", targets="g1...,g1...,g1...", bps="5000,3000,2000"
@@ -96,6 +120,16 @@ func SetMinSweep(cur realm, minUgnot int64) {
 func SetPaused(cur realm, paused bool) {
 	requireAdmin(cur)
 	fw.SetPaused(paused)
+}
+
+func SetGuardian(cur realm, guardian address) {
+	requireAdmin(cur)
+	fw.SetGuardian(guardian)
+}
+
+func TriggerEmergencyPause(cur realm, durationBlocks int64) int64 {
+	caller := cur.Previous().Address()
+	return fw.TriggerEmergencyPause(caller, durationBlocks)
 }
 
 func UpdateLimits(cur realm, maxSingle, windowLimit, windowBlocks, cooldown int64) {

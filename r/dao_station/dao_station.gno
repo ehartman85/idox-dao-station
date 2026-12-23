@@ -105,6 +105,43 @@ func SetPaused(cur realm, paused bool) {
 	firewall.SetPaused(paused)
 }
 
+func SetGuardian(cur realm, guardian address) {
+	requireAdmin(cur)
+	firewall.SetGuardian(guardian)
+}
+
+var pendingAdmin address
+
+func ProposeAdmin(cur realm, candidate address) {
+	requireAdmin(cur)
+	if candidate == "" {
+		panic("candidate admin required")
+	}
+	pendingAdmin = candidate
+}
+
+func CancelAdminTransfer(cur realm) {
+	requireAdmin(cur)
+	pendingAdmin = ""
+}
+
+func AcceptAdmin(cur realm) {
+	caller := cur.Previous().Address()
+	if pendingAdmin == "" || caller != pendingAdmin {
+		panic("unauthorized: caller is not pending admin")
+	}
+	admin = pendingAdmin
+	pendingAdmin = ""
+}
+
+func Admin() address        { return admin }
+func PendingAdmin() address { return pendingAdmin }
+
+func TriggerEmergencyPause(cur realm, durationBlocks int64) int64 {
+	caller := cur.Previous().Address()
+	return firewall.TriggerEmergencyPause(caller, durationBlocks)
+}
+
 func UpdateGuardLimits(cur realm, maxSingle, windowLimit, windowBlocks, cooldownBlocks int64) {
 	requireAdmin(cur)
 	firewall.UpdateLimits(guard.Limits{
@@ -138,6 +175,9 @@ func Execute(cur realm, propID uint64) string {
 func Render(path string) string {
 	if path == "json/guard" {
 		return firewall.RenderJSON()
+	}
+	if path == "json/admin" {
+		return ufmt.Sprintf(`{"admin":%q,"pending_admin":%q,"guardian":%q}`, admin.String(), pendingAdmin.String(), firewall.GuardianAddr.String())
 	}
 	if path == "json/daos" {
 		return RenderDAOsJSON()
