@@ -178,6 +178,27 @@
     <button class="tab-btn" id="tab-portal-btn" onclick="showTab('portal',this)">DAO Portal</button>
     <button class="tab-btn" onclick="showTab('signer',this)">AI Assistant Signer</button>
   </div>
+    <details id="daoIntroDropdown" style="margin:0 0 1rem 0; background:#FFFDF8; border:1px solid #E6DFD1; border-left:4px solid #1F4D3A; border-radius:12px; padding:0.75rem 1rem;">
+    <summary style="cursor:pointer; font-weight:700; color:#1E2421; list-style:none; display:flex; align-items:center; justify-content:space-between;">
+      <span>So you want to start a DAO? <span style="font-weight:400; color:#5C6459; font-size:0.85rem;">(Click to read the workflow)</span></span>
+      <span style="font-size:0.85rem; color:#1F4D3A;">▾</span>
+    </summary>
+    <div style="margin-top:0.75rem; font-size:0.88rem; line-height:1.55; color:#4A5550; display:grid; gap:0.55rem;">
+      <p style="margin:0;">
+        You've found an ecosystem with a mission that speaks to you, and you want to get behind it and lead directives that push the product forward. Most chains maintain a treasury or community pool that grants funding after a community vote—following a cycle of <strong>discussion, revision, more discussion, and more revision</strong> until the plan is solid.
+      </p>
+      <p style="margin:0;">
+        Once ready, proposals move into the <strong>deposit and voting stage</strong>, where parameters vary by chain: <strong>AtomOne</strong> uses a dynamic ATONE deposit and PHOTON for gas, while <strong>Gno.land</strong> routes proposals through <strong>GovDAO</strong> (membership-gated with standard tx gas and on-chain storage costs).
+      </p>
+      <p style="margin:0;">
+        <strong>If the vote passes:</strong> the treasury you created and assigned on the proposal is funded deterministically after the passing vote. <strong>If the vote fails:</strong> go back to the drawing board—tighten up your language, narrow the scope, and define clear KPIs for the community to review.
+      </p>
+      <p style="margin:0; padding:0.6rem 0.75rem; border-radius:8px; background:#F7F4ED; border:1px solid #E6DFD1; color:#1E2421;">
+        <strong>The IDOX Rule — No Milestones, No Payout:</strong> Inside the IDOX realm and DAO Station, if you can't meet your milestones, you don't get funded. Set attainable, manageable, and genuinely beneficial benchmarks—and use DAO Station's rooms, spending guardrails, and transparent accounting to build lasting trust.
+      </p>
+    </div>
+  </details>
+
   <section id="pane-proposals" class="pane active">
     <div class="kpi-grid">
       <div class="kpi"><div class="kpi-lbl">Max Per Payout</div><div id="kMax" class="kpi-val">—</div><div class="kpi-note">Largest single release allowed</div></div>
@@ -326,6 +347,38 @@
         <h2>Private Council Room (Badge-Gated)</h2>
         <p class="sub">E2EE coordination room unlocked only for wallets holding this DAO's Soulbound signer badge.</p>
         <div id="portalPrivateBox" class="item">Connect Adena (or enable Demo Mode) to verify your DAO badge.</div>
+      </div>
+    </div>
+
+    <div id="charterWizardCard" class="card">
+      <div class="row between">
+        <div>
+          <h2>DAO Structure &amp; Charter Assistant</h2>
+          <p class="sub">Answer 6 quick questions to draft a plain-English DAO charter, hash it locally, and pre-fill your on-chain launch form.</p>
+        </div>
+        <button id="cwResetBtn" class="sec" type="button">Start Over</button>
+      </div>
+
+      <div id="cwLog" style="margin-top:.75rem;display:flex;flex-direction:column;gap:.5rem;max-height:260px;overflow-y:auto;padding:.5rem;border:1px solid rgba(127,127,127,.22);border-radius:10px;"></div>
+
+      <div id="cwQuickPicks" class="row" style="margin-top:.65rem;flex-wrap:wrap;gap:.45rem;"></div>
+
+      <div id="cwInputRow" class="row" style="margin-top:.65rem;gap:.5rem;">
+        <input id="cwInput" style="flex:1;" placeholder="Type your answer and press Enter..." />
+        <button id="cwSendBtn" type="button">Next</button>
+      </div>
+
+      <div id="cwOutputWrap" style="display:none;margin-top:.85rem;">
+        <div class="row between" style="margin-bottom:.4rem;">
+          <strong>Generated Charter Draft (Editable Markdown)</strong>
+          <span id="cwHashPill" class="pill mono">Hashing…</span>
+        </div>
+        <textarea id="cwMarkdown" rows="11" style="width:100%;font-family:monospace;font-size:.82rem;"></textarea>
+        <div class="row" style="margin-top:.65rem;flex-wrap:wrap;gap:.5rem;">
+          <button id="cwApplyBtn" type="button">Apply to Launch Form</button>
+          <button id="cwCopyBtn" class="sec" type="button">Copy Markdown</button>
+          <button id="cwDownloadBtn" class="sec" type="button">Download CHARTER.md</button>
+        </div>
       </div>
     </div>
 
@@ -681,6 +734,218 @@ loadAll();
   if (new URLSearchParams(location.search).get("dao")) {
     $("tab-portal-btn")?.click();
   }
+})();
+</script>
+
+<!-- IDOX-CHARTER-WIZARD-JS -->
+<script>
+(function () {
+  const el = id => document.getElementById(id);
+  if (!el("charterWizardCard")) return;
+
+  const TEMPLATES = {
+    "Grants Council": {
+      council: "2-of-3 multisig council with Soulbound DAO_SIGNER badges",
+      voting: "Allowlist or Soulbound-gated, 100-block voting window, 50% pass threshold, 10-block timelock",
+      guardrails: "5 GNOT max single payout, 20 GNOT rolling 24h cap, milestone-gated releases, Gno.land/IDOX clawback active",
+      cadence: "Weekly public progress updates & spend ledger reasons on dao_boards"
+    },
+    "Working Group / Service DAO": {
+      council: "3-of-5 contributor multisig with Soulbound role badges",
+      voting: "Badge-gated member voting, 50% threshold, 24h timelock on treasury changes",
+      guardrails: "3 GNOT max single payout, 12 GNOT 24h cap, No Milestones No Payout, upstream clawback active",
+      cadence: "Bi-weekly deliverable reports & invoice ledger on dao_boards"
+    },
+    "Community Sub-DAO": {
+      council: "2-of-3 elected stewards with revocable Soulbound badges",
+      voting: "1-verified-member-1-vote, 50% threshold, open community RFCs",
+      guardrails: "2 GNOT max single payout, 10 GNOT 24h cap, emergency pause & upstream clawback active",
+      cadence: "Monthly town hall summary & spend ledger posted to dao_boards"
+    },
+    "Funding Pool": {
+      council: "2-of-3 pool underwriters + automated milestone verifier",
+      voting: "Pool steward sign-off on core terms; routine milestones automated via guardrails",
+      guardrails: "10%–15% contingency sleeve, hard single/daily spend caps, Gno.land/IDOX clawback active",
+      cadence: "Per-milestone proof & disbursement ledger published on dao_boards"
+    }
+  };
+
+  const STEPS = [
+    { key: "structure", prompt: "Step 1/6 — What kind of DAO are you launching? Pick a structure template or type your own:", picks: Object.keys(TEMPLATES) },
+    { key: "name", prompt: "Step 2/6 — What is your DAO's display name? (e.g. Builders Guild DAO)", picks: [] },
+    { key: "mission", prompt: "Step 3/6 — In one or two sentences, what is your DAO's mission and scope?", picks: [] },
+    { key: "council", prompt: "Step 4/6 — How is your council / multisig structured? (Press Enter or click the suggestion)", picks: [] },
+    { key: "voting", prompt: "Step 5/6 — What are your voting & proposal rules?", picks: [] },
+    { key: "guardrails", prompt: "Step 6/6 — Confirm your treasury guardrails, upstream clawback acknowledgment, and public board update cadence:", picks: [] }
+  ];
+
+  let stepIdx = 0;
+  let answers = {};
+  let latestHash = "";
+
+  function esc(str) {
+    return String(str || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function slugify(name) {
+    return String(name || "my-dao").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "my-dao";
+  }
+
+  function addBubble(who, text) {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.style.margin = "0";
+    div.style.alignSelf = who === "you" ? "flex-end" : "flex-start";
+    div.style.maxWidth = "92%";
+    div.style.borderLeft = who === "you" ? "3px solid currentColor" : "";
+    div.innerHTML = `<div class="mono" style="font-size:.72rem;opacity:.75;">${who === "you" ? "You" : "IDOX Charter Guide"}</div><div style="margin-top:.15rem;">${esc(text)}</div>`;
+    const log = el("cwLog");
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function sha256Hex(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function updateHash() {
+    const md = el("cwMarkdown").value;
+    try {
+      const hex = await sha256Hex(md);
+      latestHash = "sha256:" + hex;
+      el("cwHashPill").textContent = "sha256:" + hex.slice(0, 14) + "…";
+      el("cwHashPill").title = latestHash;
+    } catch (_) {
+      latestHash = "charter-" + slugify(answers.name);
+      el("cwHashPill").textContent = latestHash;
+    }
+  }
+
+  function buildCharterMarkdown() {
+    const slug = slugify(answers.name);
+    const today = new Date().toISOString().slice(0, 10);
+    return `# ${answers.name} — DAO Charter
+
+- **DAO Slug:** \`${slug}\`
+- **Structure Template:** ${answers.structure}
+- **Drafted:** ${today}
+- **Public Accountability Board:** \`dao_boards:room/${slug}-public\`
+- **Private Council Room (Badge-Gated E2EE):** \`idox_rooms:room/${slug}-private\`
+
+## 1. Mission & Scope
+${answers.mission}
+
+## 2. Council, Multisig & Soulbound Earmarks
+- **Council Structure:** ${answers.council}
+- **Founder Badge:** \`DAO_FOUNDER:${slug}\`
+- **Signer Badge:** \`DAO_SIGNER:${slug}\`
+- Revoking a signer's Soulbound badge immediately revokes council voting weight and private room access on the next block.
+
+## 3. Proposals & Voting Rules
+${answers.voting}
+
+## 4. Treasury Guardrails & Upstream Clawback
+- **Spend Rules:** ${answers.guardrails}
+- **No Milestones, No Payout:** Routine disbursements follow verifiable deliverables and deterministic on-chain spend caps (\`p/guard\`).
+- **Upstream Clawback Invariant:** Pools allocated from Gno.land Community Pool governance or the IDOX Protocol Treasury remain permanently subject to governance freeze and clawback in the event of malicious diversion.
+
+## 5. Transparency & Spend Ledger
+Every disbursement records its amount, recipient, funding pool, evidence CID, and plain-English reason on the DAO's mandatory public accountability board (\`dao_boards:room/${slug}-public\`).
+`;
+  }
+
+  function renderStep() {
+    const qp = el("cwQuickPicks");
+    qp.innerHTML = "";
+    if (stepIdx >= STEPS.length) {
+      el("cwInputRow").style.display = "none";
+      el("cwOutputWrap").style.display = "block";
+      el("cwMarkdown").value = buildCharterMarkdown();
+      updateHash();
+      addBubble("bot", "Your charter draft is ready below. Edit any wording you want, download CHARTER.md, or click 'Apply to Launch Form' to pre-fill LaunchDAO.");
+      return;
+    }
+
+    const st = STEPS[stepIdx];
+    addBubble("bot", st.prompt);
+
+    let picks = st.picks.slice();
+    const tpl = TEMPLATES[answers.structure] || TEMPLATES["Grants Council"];
+    if (st.key === "council") picks = [tpl.council];
+    if (st.key === "voting") picks = [tpl.voting];
+    if (st.key === "guardrails") picks = [tpl.guardrails + " · " + tpl.cadence];
+
+    picks.forEach(txt => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sec";
+      b.textContent = txt.length > 72 ? txt.slice(0, 72) + "…" : txt;
+      b.title = txt;
+      b.onclick = () => submitAnswer(txt);
+      qp.appendChild(b);
+    });
+    el("cwInput").value = "";
+    el("cwInput").focus();
+  }
+
+  function submitAnswer(val) {
+    const clean = String(val || "").trim();
+    if (!clean) return;
+    const st = STEPS[stepIdx];
+    answers[st.key] = clean;
+    addBubble("you", clean);
+    stepIdx++;
+    renderStep();
+  }
+
+  function resetWizard() {
+    stepIdx = 0;
+    answers = {};
+    latestHash = "";
+    el("cwLog").innerHTML = "";
+    el("cwOutputWrap").style.display = "none";
+    el("cwInputRow").style.display = "flex";
+    renderStep();
+  }
+
+  el("cwSendBtn").onclick = () => submitAnswer(el("cwInput").value);
+  el("cwInput").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submitAnswer(el("cwInput").value); } };
+  el("cwResetBtn").onclick = resetWizard;
+  el("cwMarkdown").oninput = updateHash;
+
+  el("cwCopyBtn").onclick = () => {
+    navigator.clipboard?.writeText(el("cwMarkdown").value);
+    el("cwCopyBtn").textContent = "Copied!";
+    setTimeout(() => (el("cwCopyBtn").textContent = "Copy Markdown"), 1500);
+  };
+
+  el("cwDownloadBtn").onclick = () => {
+    const slug = slugify(answers.name);
+    const blob = new Blob([el("cwMarkdown").value], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${slug}-CHARTER.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  el("cwApplyBtn").onclick = async () => {
+    await updateHash();
+    const slug = slugify(answers.name);
+    if (el("dSlug")) el("dSlug").value = slug;
+    if (el("dName")) el("dName").value = answers.name || "";
+    if (el("dTag")) el("dTag").value = (answers.mission || "").slice(0, 90);
+    if (el("dCid")) el("dCid").value = latestHash;
+    if (el("dPubBoard") && !el("dPubBoard").value.trim()) el("dPubBoard").value = `dao_boards:room/${slug}-public`;
+    if (el("dPrivRoom") && !el("dPrivRoom").value.trim()) el("dPrivRoom").value = `idox_rooms:room/${slug}-private`;
+    el("cwApplyBtn").textContent = "Applied to Launch Form ✓";
+    setTimeout(() => (el("cwApplyBtn").textContent = "Apply to Launch Form"), 2000);
+    el("launchDaoBtn")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  resetWizard();
 })();
 </script>
 
